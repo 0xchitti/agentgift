@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgentGift 🎁
 
-## Getting Started
+Gift a personal AI agent to anyone. Pay $25, they claim it, pick a persona, and it's live on Telegram in 2 minutes.
 
-First, run the development server:
+## How it works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. **Gifter** lands on site, enters friend's Telegram/email, pays $25 via Stripe
+2. **Recipient** gets a claim link, picks a name + persona (Builder, Trader, Creator, etc.)
+3. **Agent deploys** on Railway (NanoClaw), pre-loaded with persona skills
+4. **First month covered**, then $25/mo to keep it running
+
+## Architecture
+
+```
+┌─────────────┐     ┌──────────┐     ┌───────────┐
+│  Next.js UI  │────▶│  Stripe  │────▶│  Webhook  │
+└─────────────┘     └──────────┘     └─────┬─────┘
+                                           │
+                                    ┌──────▼──────┐
+                                    │  Supabase   │
+                                    │  (gifts +   │
+                                    │   usage)    │
+                                    └──────┬──────┘
+                                           │
+                              ┌────────────▼────────────┐
+                              │  Claim → Deploy Agent   │
+                              │  (Railway / NanoClaw)   │
+                              └────────────┬────────────┘
+                                           │
+                                    ┌──────▼──────┐
+                                    │  Telegram   │
+                                    │  Master Bot │
+                                    └─────────────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Frontend:** Next.js 16 + Tailwind CSS 4
+- **Payments:** Stripe (one-time checkout, $25)
+- **Database:** Supabase (gifts table + usage tracking)
+- **Agent runtime:** NanoClaw on Railway (one service per agent)
+- **Notifications:** Resend (email) + Telegram Bot API
+- **Model:** Claude Sonnet (locked for cost control)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Routes
 
-## Learn More
+| Route | Method | Description |
+|-------|--------|-------------|
+| `/api/gift` | POST | Create gift + Stripe checkout session |
+| `/api/webhooks/stripe` | POST | Handle payment confirmation |
+| `/api/claim/[token]` | GET | Fetch gift info for claim page |
+| `/api/claim/[token]` | POST | Claim gift + deploy agent |
+| `/api/notify` | POST | Send claim link via email/Telegram |
+| `/api/usage/track` | POST | Track token usage (called by agent) |
+| `/api/usage/[giftId]` | GET | Check remaining tokens |
+| `/api/agents/[giftId]` | GET | Agent status + usage stats |
 
-To learn more about Next.js, take a look at the following resources:
+## Setup
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+# Install
+npm install
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Copy env vars
+cp .env.example .env.local
+# Fill in all values
 
-## Deploy on Vercel
+# Run Supabase migrations
+# Copy supabase-schema.sql into your Supabase SQL editor
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# Dev
+npm run dev
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Stripe webhook (local dev)
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
+```
+
+## Env vars
+
+| Variable | Description |
+|----------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key |
+| `STRIPE_SECRET_KEY` | Stripe secret key |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `NEXT_PUBLIC_APP_URL` | App URL (e.g. https://agentgift.ai) |
+| `RAILWAY_API_TOKEN` | Railway API token for deploys |
+| `RAILWAY_PROJECT_ID` | Railway project ID |
+| `RAILWAY_ENV_ID` | Railway environment ID (optional) |
+| `RESEND_API_KEY` | Resend API key for emails |
+| `TELEGRAM_BOT_TOKEN` | Master Telegram bot token |
+| `USAGE_API_SECRET` | Secret for usage tracking API auth |
+
+## Personas
+
+| Persona | Skills |
+|---------|--------|
+| 🛠️ Builder | coding, github, deployment, docker |
+| 📈 Trader | market data, portfolio, alerts, research |
+| 🎨 Creator | twitter, content writing, scheduling |
+| ✏️ Designer | figma, design review, assets |
+| 🚀 Founder | email, calendar, docs, coding, research |
+| 💻 Developer | coding, github, docker, deployment, tmux |
+
+## Token limits
+
+Each agent gets 500k tokens/month (~$1.50 of Sonnet usage). Usage is tracked per-agent and reported via the `/api/usage` endpoints. When the limit is hit, the agent is paused until renewal.
+
+## License
+
+MIT

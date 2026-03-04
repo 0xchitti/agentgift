@@ -149,8 +149,8 @@ async function deployToRailway(opts: {
   }
 
   try {
-    // Use Railway GraphQL API to create a service from template
-    const res = await fetch('https://backboard.railway.com/graphql/v2', {
+    // Step 1: Create the service
+    const createRes = await fetch('https://backboard.railway.com/graphql/v2', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -174,14 +174,62 @@ async function deployToRailway(opts: {
       }),
     });
 
-    const data = await res.json();
+    const createData = await createRes.json();
 
-    if (data.errors) {
-      console.error('railway error:', data.errors);
+    if (createData.errors) {
+      console.error('railway create error:', createData.errors);
       return { error: 'failed to create agent instance', serviceId: null };
     }
 
-    return { serviceId: data.data.serviceCreate.id, error: null };
+    const serviceId = createData.data.serviceCreate.id;
+
+    // Step 2: Set env vars for the NanoClaw agent
+    const envVars = {
+      AGENT_NAME: opts.recipientName,
+      SOUL_TEMPLATE: opts.persona.soulTemplate,
+      PERSONA_ID: opts.persona.id,
+      PERSONA_SKILLS: opts.persona.skills.join(','),
+      MODEL: 'claude-sonnet-4-20250514', // Sonnet only for cost control
+      TOKEN_LIMIT: '500000',
+      GIFT_ID: opts.giftId,
+      TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || '',
+      RECIPIENT_CONTACT: opts.recipientContact,
+      CONTACT_TYPE: opts.contactType,
+      USAGE_CALLBACK_URL: `${process.env.NEXT_PUBLIC_APP_URL}/api/usage/track`,
+      USAGE_API_SECRET: process.env.USAGE_API_SECRET || '',
+    };
+
+    // Railway upsertVariables mutation
+    const envRes = await fetch('https://backboard.railway.com/graphql/v2', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${railwayToken}`,
+      },
+      body: JSON.stringify({
+        query: `
+          mutation($input: VariableCollectionUpsertInput!) {
+            variableCollectionUpsert(input: $input)
+          }
+        `,
+        variables: {
+          input: {
+            serviceId,
+            projectId: process.env.RAILWAY_PROJECT_ID,
+            environmentId: process.env.RAILWAY_ENV_ID || undefined,
+            variables: envVars,
+          },
+        },
+      }),
+    });
+
+    const envData = await envRes.json();
+    if (envData.errors) {
+      console.error('railway env error:', envData.errors);
+      // Non-fatal, service still created
+    }
+
+    return { serviceId, error: null };
   } catch (err) {
     console.error('railway deploy error:', err);
     return { error: 'deployment failed', serviceId: null };

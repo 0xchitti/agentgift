@@ -26,3 +26,17 @@ alter table gifts enable row level security;
 
 -- Only service role can access (all API calls go through server)
 -- No public access needed
+
+-- Usage tracking per agent
+create table if not exists usage (
+  id uuid default gen_random_uuid() primary key,
+  gift_id uuid not null references gifts(id) on delete cascade,
+  tokens_used bigint not null default 0,
+  token_limit bigint not null default 500000, -- ~$1.50 worth of Sonnet tokens
+  messages_sent int not null default 0,
+  last_reset timestamptz default now(),
+  updated_at timestamptz default now(),
+  unique(gift_id)
+);
+
+create index if not exists idx_usage_gift_id on usage (gift_id);

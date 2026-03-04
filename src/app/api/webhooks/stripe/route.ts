@@ -25,10 +25,49 @@ export async function POST(req: NextRequest) {
 
     if (gift_id) {
       const supabase = createServerClient();
+
+      // Mark gift as paid
       await supabase
         .from('gifts')
         .update({ status: 'paid' })
         .eq('id', gift_id);
+
+      // Create usage record for this gift
+      await supabase
+        .from('usage')
+        .insert({
+          gift_id,
+          tokens_used: 0,
+          token_limit: 500000, // configurable: ~$1.50 of Sonnet tokens
+          messages_sent: 0,
+        });
+
+      // Fetch gift details for notification
+      const { data: gift } = await supabase
+        .from('gifts')
+        .select('*')
+        .eq('id', gift_id)
+        .single();
+
+      if (gift) {
+        // Send notification to recipient
+        try {
+          await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/notify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipientContact: gift.recipient_contact,
+              contactType: gift.contact_type,
+              gifterName: gift.gifter_name,
+              claimToken: claim_token,
+              message: gift.message,
+            }),
+          });
+        } catch (err) {
+          console.error('notify error:', err);
+          // Don't fail the webhook if notification fails
+        }
+      }
 
       console.log(`Gift ${gift_id} paid. Claim link: /claim/${claim_token}`);
     }
