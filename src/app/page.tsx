@@ -35,14 +35,22 @@ function Typewriter() {
   );
 }
 
-// 3D Computer component
-function Computer3D({ hovered }: { hovered: boolean }) {
+// 3D Computer component — now with scale prop for mobile
+function Computer3D({ hovered, scale = 1 }: { hovered: boolean; scale?: number }) {
+  const w = 360 * scale;
+  const h = 440 * scale;
+  const screenW = 280 * scale;
+  const screenH = 220 * scale;
+  const crtW = 260 * scale;
+  const crtH = 200 * scale;
+
   return (
     <div style={{
       position: 'relative',
       transformStyle: 'preserve-3d',
-      transform: hovered ? 'rotateY(-5deg) rotateX(2deg)' : 'rotateY(-15deg) rotateX(5deg)',
+      transform: `scale(${scale}) ${hovered ? 'rotateY(-5deg) rotateX(2deg)' : 'rotateY(-15deg) rotateX(5deg)'}`,
       transition: 'transform 0.5s ease-out',
+      transformOrigin: 'center center',
     }}>
       <div style={{
         position: 'relative',
@@ -183,21 +191,17 @@ function Computer3D({ hovered }: { hovered: boolean }) {
         }}>
           <div style={{ position: 'absolute', width: '100%', height: '100%', background: '#E0DCCF', transform: 'translateZ(9px)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '6px', padding: '15px', transform: 'translateZ(8px)', transformStyle: 'preserve-3d' }}>
-              {/* Row 1 */}
               {[...Array(12)].map((_, i) => (
                 <div key={`r1-${i}`} style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)' }} />
               ))}
-              {/* Row 2 */}
               <div style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)', gridColumn: 'span 2' }} />
               {[...Array(9)].map((_, i) => (
                 <div key={`r2-${i}`} style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)' }} />
               ))}
-              {/* Row 3 */}
               {[...Array(10)].map((_, i) => (
                 <div key={`r3-${i}`} style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)' }} />
               ))}
               <div style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)', gridColumn: 'span 2' }} />
-              {/* Row 4 */}
               <div style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)' }} />
               <div style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)', gridColumn: 'span 6' }} />
               <div style={{ height: '27px', background: '#ECE8DA', borderRadius: '4px', boxShadow: '0 6px 0 #C4C0B3', transform: 'translateZ(1px)' }} />
@@ -239,7 +243,7 @@ function GiftForm({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const inputStyle = {
+  const inputStyle: React.CSSProperties = {
     width: '100%',
     padding: '0.875rem 1rem',
     background: '#fff',
@@ -270,7 +274,7 @@ function GiftForm({ onBack }: { onBack: () => void }) {
           ← back
         </button>
 
-        <h2 style={{ fontSize: '2.5rem', fontWeight: 500, marginBottom: '0.5rem', letterSpacing: '-1px' }}>
+        <h2 style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)', fontWeight: 500, marginBottom: '0.5rem', letterSpacing: '-1px' }}>
           Who&apos;s the lucky friend?
         </h2>
         <p style={{ color: '#888', marginBottom: '2rem', fontSize: '1.1rem' }}>
@@ -362,8 +366,13 @@ export default function Home() {
   const [step, setStep] = useState<'intro' | 'form'>('intro');
   const [btnHovered, setBtnHovered] = useState(false);
   const [sceneHovered, setSceneHovered] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+
     // Inject fonts and CRT styles
     const style = document.createElement('style');
     style.textContent = `
@@ -392,13 +401,97 @@ export default function Home() {
       }
     `;
     document.head.appendChild(style);
-    return () => { document.head.removeChild(style); };
+    return () => {
+      document.head.removeChild(style);
+      window.removeEventListener('resize', checkMobile);
+    };
   }, []);
 
   if (step === 'form') {
     return <GiftForm onBack={() => setStep('intro')} />;
   }
 
+  // Mobile layout
+  if (isMobile) {
+    return (
+      <main style={{
+        background: '#f4f1e6',
+        fontFamily: "'EB Garamond', serif",
+        color: '#0f0f0f',
+        minHeight: '100vh',
+        width: '100vw',
+        overflowX: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '2rem 1.5rem',
+      }}>
+        {/* 3D Computer — scaled down, centered */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            perspective: '2000px',
+            height: '320px',
+            marginBottom: '1rem',
+            marginTop: '1rem',
+          }}
+        >
+          <Computer3D hovered={false} scale={0.55} />
+        </div>
+
+        {/* Content */}
+        <div style={{ textAlign: 'center', maxWidth: '400px', width: '100%' }}>
+          <h1 style={{ fontSize: '3rem', lineHeight: 0.85, margin: '0 0 1.5rem 0', letterSpacing: '-2px', fontWeight: 500 }}>
+            <span style={{ display: 'block' }}>Give the gift</span>
+            <span style={{ display: 'block', fontStyle: 'italic', fontFamily: "'EB Garamond', serif" }}>of AI.</span>
+          </h1>
+          <p style={{ fontSize: '1.15rem', lineHeight: 1.3, marginBottom: '1.5rem', fontFamily: "'EB Garamond', serif", letterSpacing: '-0.3px', color: '#444' }}>
+            For just $25, gift a personal AI agent to anyone. It&apos;s ready to help the moment they plug in.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center' }}>
+            <button
+              onClick={() => setStep('form')}
+              style={{
+                display: 'inline-block',
+                background: '#0f0f0f',
+                color: '#f4f1e6',
+                padding: '1rem 2.5rem',
+                fontSize: '1.25rem',
+                borderRadius: '8px',
+                fontFamily: "'EB Garamond', serif",
+                border: '2px solid #0f0f0f',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                width: '100%',
+              }}
+            >
+              Send as Gift →
+            </button>
+            <div style={{ fontFamily: "'Courier New', monospace", fontSize: '1.25rem', fontWeight: 'bold', color: '#666' }}>$25.00</div>
+          </div>
+
+          <div style={{ marginTop: '2.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', textAlign: 'left' }}>
+            {[
+              { label: 'Agent Type', value: 'Personal Assistant' },
+              { label: 'Delivery', value: 'Instant Deploy' },
+              { label: 'License', value: '1 Month Included' },
+              { label: 'Service', value: 'Send Agent' },
+            ].map((spec, i) => (
+              <div key={i}>
+                <h4 style={{ margin: 0, textTransform: 'uppercase', letterSpacing: '1px', fontSize: '0.7rem', color: '#888' }}>{spec.label}</h4>
+                <p style={{ margin: '0.25rem 0 0 0', fontFamily: "'Courier New', monospace", fontSize: '0.85rem' }}>{spec.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // Desktop layout
   return (
     <main style={{
       background: '#f4f1e6',
@@ -424,11 +517,11 @@ export default function Home() {
       }}>
         {/* Content */}
         <div style={{ paddingRight: '2rem', zIndex: 10, paddingLeft: '4rem' }}>
-          <h1 style={{ fontSize: '5rem', lineHeight: 0.85, margin: '0 0 2rem 0', letterSpacing: '-2px', fontWeight: 500 }}>
+          <h1 style={{ fontSize: 'clamp(3rem, 5vw, 5rem)', lineHeight: 0.85, margin: '0 0 2rem 0', letterSpacing: '-2px', fontWeight: 500 }}>
             <span style={{ display: 'block' }}>Give the gift</span>
             <span style={{ display: 'block', fontStyle: 'italic', fontFamily: "'EB Garamond', serif", whiteSpace: 'nowrap', marginLeft: '-4px' }}>of AI.</span>
           </h1>
-          <p style={{ fontSize: '1.5rem', lineHeight: 1.2, marginBottom: '2rem', maxWidth: '480px', fontFamily: "'EB Garamond', serif", letterSpacing: '-0.5px', color: '#444' }}>
+          <p style={{ fontSize: 'clamp(1.1rem, 1.5vw, 1.5rem)', lineHeight: 1.2, marginBottom: '2rem', maxWidth: '480px', fontFamily: "'EB Garamond', serif", letterSpacing: '-0.5px', color: '#444' }}>
             For just $25, deploy a sophisticated personal AI agent that can be gifted to anyone. It&apos;s a tireless digital assistant that organizes lives and drafts thoughts, ready to help the moment they plug in.
           </p>
 
