@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { createServerClient } from '@/lib/supabase';
 import { randomUUID } from 'crypto';
+import DodoPayments from 'dodopayments';
 
-function getStripe() {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!);
+function getDodo() {
+  return new DodoPayments({
+    bearerToken: process.env.DODO_PAYMENTS_API_KEY!,
+    environment: (process.env.DODO_PAYMENTS_ENVIRONMENT || 'test_mode') as 'test_mode' | 'live_mode',
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -18,6 +21,7 @@ export async function POST(req: NextRequest) {
     const claimToken = randomUUID();
     const supabase = createServerClient();
 
+    // Create gift record in DB
     const { data: gift, error: dbError } = await supabase
       .from('gifts')
       .insert({
@@ -37,38 +41,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'failed to create gift' }, { status: 500 });
     }
 
-    const stripe = getStripe();
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: [
+    // Create Dodo payment
+    const dodo = getDodo();
+    const payment = await dodo.payments.create({
+      billing: {
+        city: 'N/A',
+        country: 'US' as any,
+        state: 'N/A',
+        street: 'N/A',
+        zipcode: '00000',
+      },
+      customer: {
+        email: gifterEmail,
+        name: gifterName,
+      },
+      product_cart: [
         {
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: 'AI Agent Gift — First Month',
-              description: `Personal AI agent for ${recipientContact}`,
-            },
-            unit_amount: 2500,
-          },
+          product_id: process.env.DODO_PRODUCT_ID!,
           quantity: 1,
         },
       ],
-      mode: 'payment',
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/gift/success?token=${claimToken}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}`,
-      customer_email: gifterEmail,
+      payment_link: true,
       metadata: {
         gift_id: gift.id,
         claim_token: claimToken,
       },
+      return_url: `${process.env.NEXT_PUBLIC_APP_URL}/gift/success?token=${claimToken}`,
     });
 
+    // Save payment ID
     await supabase
       .from('gifts')
-      .update({ stripe_session_id: session.id })
+      .update({ stripe_session_id: payment.payment_id }) // reusing field for dodo payment ID
       .eq('id', gift.id);
 
-    return NextResponse.json({ checkoutUrl: session.url });
+    return NextResponse.json({ checkoutUrl: payment.payment_link });
   } catch (err) {
     console.error('gift error:', err);
     return NextResponse.json({ error: 'internal error' }, { status: 500 });
