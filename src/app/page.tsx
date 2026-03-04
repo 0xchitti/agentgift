@@ -217,7 +217,6 @@ function Computer3D({ hovered, scale = 1 }: { hovered: boolean; scale?: number }
 
 // Gift form page
 function GiftForm({ onBack }: { onBack: () => void }) {
-  const [contactType, setContactType] = useState<'telegram' | 'email'>('telegram');
   const [recipientContact, setRecipientContact] = useState('');
   const [gifterName, setGifterName] = useState('');
   const [gifterEmail, setGifterEmail] = useState('');
@@ -232,7 +231,7 @@ function GiftForm({ onBack }: { onBack: () => void }) {
       const res = await fetch('/api/gift', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gifterName, gifterEmail, recipientContact, contactType, message }),
+        body: JSON.stringify({ gifterName, gifterEmail, recipientContact, contactType: 'telegram', message }),
       });
       const data = await res.json();
       if (data.checkoutUrl) window.location.href = data.checkoutUrl;
@@ -278,42 +277,23 @@ function GiftForm({ onBack }: { onBack: () => void }) {
           Who&apos;s the lucky friend?
         </h2>
         <p style={{ color: '#888', marginBottom: '2rem', fontSize: '1.1rem' }}>
-          We&apos;ll send them a link to claim their agent.
+          We&apos;ll send them a Telegram link to claim their agent.
         </p>
 
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', background: '#E0DCCF', padding: '4px', borderRadius: '8px' }}>
-          {(['telegram', 'email'] as const).map((type) => (
-            <button
-              key={type}
-              onClick={() => setContactType(type)}
-              style={{
-                flex: 1,
-                padding: '0.625rem',
-                borderRadius: '6px',
-                border: 'none',
-                fontSize: '1rem',
-                fontFamily: "'EB Garamond', serif",
-                cursor: 'pointer',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: contactType === type ? '#0f0f0f' : 'transparent',
-                color: contactType === type ? '#f4f1e6' : '#666',
-              }}
-            >
-              {type === 'telegram' ? '💬 Telegram' : '✉️ Email'}
-            </button>
-          ))}
-        </div>
-
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <input
-            type="text"
-            placeholder={contactType === 'telegram' ? '@username' : 'friend@email.com'}
-            value={recipientContact}
-            onChange={(e) => setRecipientContact(e.target.value)}
-            autoFocus
-            style={inputStyle}
-          />
+          <div>
+            <p style={{ fontSize: '0.8rem', color: '#888', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              💬 Their Telegram username
+            </p>
+            <input
+              type="text"
+              placeholder="@username"
+              value={recipientContact}
+              onChange={(e) => setRecipientContact(e.target.value)}
+              autoFocus
+              style={inputStyle}
+            />
+          </div>
 
           <div style={{ borderTop: '1px solid #E0DCCF', paddingTop: '1.25rem', marginTop: '0.25rem' }}>
             <p style={{ textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.7rem', color: '#999', marginBottom: '0.75rem', fontFamily: "'Courier New', monospace" }}>About you</p>
