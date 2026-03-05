@@ -117,8 +117,20 @@ export async function POST(
         // Small delay for effect
         await new Promise((r) => setTimeout(r, 1500));
 
+        send({ progress: 'connecting to Telegram...' });
+        await new Promise((r) => setTimeout(r, 1000));
+
+        // Generate Telegram deeplink for the master bot
+        const botUsername = process.env.TELEGRAM_BOT_USERNAME || 'agentgift_bot';
+        const telegramLink = `https://t.me/${botUsername}?start=agent_${gift.id.slice(0, 8)}`;
+
         send({ progress: 'your agent is ready!' });
-        send({ done: true });
+        send({
+          done: true,
+          agentName: name,
+          persona: { id: persona.id, name: persona.name, emoji: persona.emoji },
+          telegramLink,
+        });
       } catch (err) {
         console.error('claim error:', err);
         send({ error: 'something went wrong during setup' });

@@ -15,6 +15,8 @@ create table if not exists gifts (
   recipient_name text,
   persona_id text,
   railway_service_id text,
+  telegram_chat_id text,
+  telegram_user_id text,
   created_at timestamptz default now()
 );
 

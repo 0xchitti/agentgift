@@ -10,6 +10,12 @@ type GiftInfo = {
   status: string;
 };
 
+type AgentResult = {
+  agentName?: string;
+  persona?: { id: string; name: string; emoji: string };
+  telegramLink?: string;
+};
+
 export default function ClaimPage() {
   const params = useParams();
   const token = params.token as string;
@@ -20,6 +26,7 @@ export default function ClaimPage() {
   const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
+  const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
 
   useEffect(() => {
     fetch(`/api/claim/${token}`)
@@ -68,7 +75,14 @@ export default function ClaimPage() {
           try {
             const event = JSON.parse(line);
             if (event.progress) setProgress(event.progress);
-            if (event.done) setStep('done');
+            if (event.done) {
+              setAgentResult({
+                agentName: event.agentName,
+                persona: event.persona,
+                telegramLink: event.telegramLink,
+              });
+              setStep('done');
+            }
             if (event.error) {
               setError(event.error);
               setStep('error');
@@ -109,23 +123,41 @@ export default function ClaimPage() {
 
   if (step === 'done') {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-        <div className="absolute top-[-20%] left-[20%] w-[500px] h-[500px] bg-green-500/8 rounded-full blur-[120px] pointer-events-none" />
-        <div className="max-w-md w-full text-center space-y-8 relative z-10">
-          <div className="text-7xl">🎉</div>
-          <div className="space-y-3">
-            <h1 className="text-4xl font-bold bg-gradient-to-b from-white to-zinc-400 bg-clip-text text-transparent">
-              your agent is live
-            </h1>
-            <p className="text-zinc-400 leading-relaxed">
-              open Telegram and start chatting. your agent is ready and loaded with skills.
-            </p>
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', background: '#f4f1e6', fontFamily: "'EB Garamond', serif" }}>
+        <div style={{ maxWidth: '480px', width: '100%', textAlign: 'center' }}>
+          <div style={{ fontSize: '5rem', marginBottom: '1rem' }}>
+            {agentResult?.persona?.emoji || '🤖'}
           </div>
-          <div className="p-4 rounded-2xl border border-zinc-800/50 bg-zinc-900/30">
-            <p className="text-sm text-zinc-500">
-              your first month is covered. after that it&apos;s $25/mo to keep it running.
-            </p>
-          </div>
+          <h1 style={{ fontSize: '2.5rem', fontWeight: 500, marginBottom: '0.5rem', letterSpacing: '-1px' }}>
+            your agent is live
+          </h1>
+          <p style={{ color: '#666', fontSize: '1.15rem', marginBottom: '2rem' }}>
+            {agentResult?.persona?.name ? `Your ${agentResult.persona.name} agent is ready.` : 'Your agent is ready.'} Open Telegram and start chatting.
+          </p>
+
+          {agentResult?.telegramLink && (
+            <a
+              href={agentResult.telegramLink}
+              style={{
+                display: 'inline-block',
+                background: '#0088cc',
+                color: '#fff',
+                padding: '1rem 2.5rem',
+                fontSize: '1.25rem',
+                borderRadius: '8px',
+                fontFamily: "'EB Garamond', serif",
+                textDecoration: 'none',
+                fontWeight: 500,
+                marginBottom: '1.5rem',
+              }}
+            >
+              💬 Open in Telegram
+            </a>
+          )}
+
+          <p style={{ color: '#999', fontSize: '0.9rem', marginTop: '2rem' }}>
+            First month is covered by {gift?.gifterName || 'your friend'}. After that it&apos;s $25/mo.
+          </p>
         </div>
       </main>
     );
